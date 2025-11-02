@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Just Health Journal — Accounts</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial; background:#f3f6fb; }
+    .card { background: #fff; padding:16px; border-radius:12px; box-shadow:0 8px 30px rgba(2,6,23,0.06); }
+    .muted { color:#6b7280; font-size:13px; }
+    .small { font-size:13px; }
+    .hidden { display:none; }
+  </style>
+</head>
+<body class="min-h-screen flex items-start justify-center p-6">
+  <div class="w-full max-w-6xl space-y-4">
+    <header class="flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 bg-gradient-to-br from-rose-500 to-indigo-600 text-white rounded-lg flex items-center justify-center font-bold">JH</div>
+        <div>
+          <h1 class="text-2xl font-semibold">Just Health Journal</h1>
+          <div class="muted">Personal health logs & charts — data stored locally per account</div>
+        </div>
+      </div>
+      <div id="authArea" class="flex items-center gap-3">
+        <!-- dynamic -->
+      </div>
+    </header>
+
+    <!-- Layout: left = auth / quick, center = journal, right = charts -->
+    <div class="grid grid-cols-12 gap-4">
+      <!-- Left: Login / Signup -->
+      <aside class="col-span-3">
+        <div id="authCard" class="card">
+          <div id="authTabs" class="flex gap-2 mb-3">
+            <button id="showLogin" class="flex-1 py-2 rounded bg-sky-600 text-white">Login</button>
+            <button id="showSignup" class="flex-1 py-2 rounded border">Sign up</button>
+          </div>
+
+          <div id="loginForm">
+            <h3 class="font-semibold mb-2">Sign in</h3>
+            <input id="loginEmail" type="email" placeholder="Email" class="w-full border rounded p-2 mb-2" />
+            <input id="loginPassword" type="password" placeholder="Password" class="w-full border rounded p-2 mb-2" />
+            <button id="btnLogin" class="w-full bg-sky-600 text-white py-2 rounded">Login</button>
+            <div id="loginMsg" class="mt-2 small muted"></div>
+          </div>
+
+          <div id="signupForm" class="hidden">
+            <h3 class="font-semibold mb-2">Create account</h3>
+            <input id="signupName" placeholder="Display name" class="w-full border rounded p-2 mb-2" />
+            <input id="signupEmail" type="email" placeholder="Email" class="w-full border rounded p-2 mb-2" />
+            <input id="signupPassword" type="password" placeholder="Password (min 6 chars)" class="w-full border rounded p-2 mb-2" />
+            <input id="signupPassword2" type="password" placeholder="Repeat password" class="w-full border rounded p-2 mb-2" />
+            <button id="btnSignup" class="w-full bg-green-600 text-white py-2 rounded">Sign up</button>
+            <div id="signupMsg" class="mt-2 small muted"></div>
+          </div>
+
+          <hr class="my-3" />
+          <div>
+            <h4 class="font-semibold">Quick demo accounts</h4>
+            <div class="muted text-sm">Use demo@example.com / demo123 to try</div>
+            <button id="loadDemo" class="mt-2 w-full border py-2 rounded small">Load Demo Account</button>
+          </div>
+        </div>
+
+        <div class="card mt-4">
+          <h4 class="font-semibold mb-2">About</h4>
+          <div class="small muted">This app stores accounts and journals in your browser's localStorage. Passwords are hashed locally using SHA-256 (client-side). Not for production-level security. For multi-device sync, use a backend (Firebase) — I can add that.</div>
+        </div>
+      </aside>
+
+      <!-- Center: Journal input & list -->
+      <section class="col-span-6">
+        <div id="appArea" class="card hidden">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 id="welcomeUser" class="text-xl font-semibold">Welcome</h2>
+              <div id="lastSync" class="muted small">—</div>
+            </div>
+            <div class="flex gap-2">
+              <button id="btnLogout" class="px-3 py-2 border rounded">Logout</button>
+            </div>
+          </div>
+
+          <!-- quick entry -->
+          <form id="entryForm" class="space-y-2">
+            <div class="grid grid-cols-2 gap-2">
+              <input id="entryDate" type="date" class="border rounded p-2" />
+              <select id="entryMood" class="border rounded p-2">
+                <option value="">Mood</option>
+                <option>Excellent</option>
+                <option>Good</option>
+                <option>Okay</option>
+                <option>Bad</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="entryWater" type="number" min="0" placeholder="Water (ml)" class="border rounded p-2" />
+              <input id="entrySleep" type="number" min="0" placeholder="Sleep (hrs)" step="0.1" class="border rounded p-2" />
+            </div>
+            <div>
+              <input id="entryExercise" placeholder="Exercise (mins / description)" class="w-full border rounded p-2" />
+            </div>
+            <div>
+              <textarea id="entryNotes" placeholder="Notes, meals, meds..." class="w-full border rounded p-2" rows="3"></textarea>
+            </div>
+            <div class="flex gap-2">
+              <button type="submit" class="bg-sky-600 text-white px-4 py-2 rounded">Save Entry</button>
+              <button type="button" id="clearToday" class="border px-4 py-2 rounded">Clear</button>
+            </div>
+          </form>
+
+          <hr class="my-3" />
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="font-semibold">Recent entries</h3>
+            <div class="muted small">Showing last 30 days</div>
+          </div>
+
+          <div id="entriesList" class="space-y-2 max-h-96 overflow-auto"></div>
+        </div>
+      </section>
+
+      <!-- Right: charts & summary -->
+      <aside class="col-span-3">
+        <div class="card mb-4">
+          <h4 class="font-semibold mb-2">Stats (14 days)</h4>
+          <canvas id="chartWater" height="140"></canvas>
+        </div>
+        <div class="card mb-4">
+          <h4 class="font-semibold mb-2">Sleep (14 days)</h4>
+          <canvas id="chartSleep" height="140"></canvas>
+        </div>
+        <div class="card">
+          <h4 class="font-semibold mb-2">Quick summary</h4>
+          <div id="summary" class="small muted">—</div>
+        </div>
+      </aside>
+    </div>
+
+    <footer class="muted small text-center mt-4">Made by CHARAN — Just Health Journal (local accounts)</footer>
+  </div>
+
+<script>
+/* ---------- Utilities ---------- */
+const USERS_KEY = 'jh_users_v1';          // stores { email: {hash, name, createdAt} }
+const SESSION_KEY = 'jh_session_v1';      // stores logged in email
+const DATA_PREFIX = 'jh_data_';           // per-user data: DATA_PREFIX + email
+
+function show(el){ el.classList.remove('hidden'); }
+function hide(el){ el.classList.add('hidden'); }
+function qs(id){ return document.getElementById(id); }
+function nowIso(d=new Date()){ return d.toISOString(); }
+function formatDateDisplay(iso){ if(!iso) return '—'; const d=new Date(iso); return d.toLocaleDateString() + ' ' + d.toLocaleTimeString(); }
+function shortDate(iso){ const d=new Date(iso); return d.toLocaleDateString(); }
+
+/* SHA-256 helper (returns hex) */
+async function sha256Hex(text){
+  const enc = new TextEncoder();
+  const data = enc.encode(text);
+  const hash = await crypto.subtle.digest('SHA-256', data);
+  const arr = Array.from(new Uint8Array(hash));
+  return arr.map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+/* LocalStorage helpers for users & data */
+function loadUsers(){ try { return JSON.parse(localStorage.getItem(USERS_KEY) || '{}'); } catch(e){ return {}; } }
+function saveUsers(u){ localStorage.setItem(USERS_KEY, JSON.stringify(u)); }
+function saveSession(email){ localStorage.setItem(SESSION_KEY, email || ''); }
+function loadSession(){ return localStorage.getItem(SESSION_KEY) || ''; }
+function userDataKey(email){ return DATA_PREFIX + encodeURIComponent(email); }
+function loadUserData(email){ try { return JSON.parse(localStorage.getItem(userDataKey(email)) || '[]'); } catch(e){ return []; } }
+function saveUserData(email, data){ localStorage.setItem(userDataKey(email), JSON.stringify(data || [])); }
+
+/* ---------- Auth UI & logic ---------- */
+const authArea = qs('authArea');
+const authCard = qs('authCard');
+const appArea = qs('appArea');
+
+const showLoginBtn = qs('showLogin'), showSignupBtn = qs('showSignup');
+const loginForm = qs('loginForm'), signupForm = qs('signupForm');
+
+showLoginBtn.addEventListener('click', ()=> { hide(signupForm); show(loginForm); showLoginBtn.classList.add('bg-sky-600','text-white'); showSignupBtn.classList.remove('bg-sky-600','text-white'); });
+showSignupBtn.addEventListener('click', ()=> { show(signupForm); hide(loginForm); showSignupBtn.classList.add('bg-sky-600','text-white'); showLoginBtn.classList.remove('bg-sky-600','text-white'); });
+
+qs('btnSignup').addEventListener('click', async (e)=>{
+  const name = qs('signupName').value.trim();
+  const email = qs('signupEmail').value.trim().toLowerCase();
+  const pw = qs('signupPassword').value;
+  const pw2 = qs('signupPassword2').value;
+  const msg = qs('signupMsg'); msg.innerText = '';
+  if(!name || !email || !pw) { msg.innerText = 'Please fill all fields.'; return; }
+  if(pw.length < 6) { msg.innerText = 'Password must be at least 6 characters.'; return; }
+  if(pw !== pw2) { msg.innerText = 'Passwords do not match.'; return; }
+  const users = loadUsers();
+  if(users[email]) { msg.innerText = 'An account with this email already exists.'; return; }
+  const hash = await sha256Hex(pw);
+  users[email] = { hash, name, createdAt: nowIso() };
+  saveUsers(users);
+  // create empty data for user
+  saveUserData(email, []);
+  qs('signupMsg').innerText = 'Account created. You can log in now.';
+  // clear inputs
+  qs('signupName').value=''; qs('signupEmail').value=''; qs('signupPassword').value=''; qs('signupPassword2').value='';
+  // auto switch to login
+  showLoginBtn.click();
+});
+
+qs('btnLogin').addEventListener('click', async (e)=>{
+  const email = qs('loginEmail').value.trim().toLowerCase();
+  const pw = qs('loginPassword').value;
+  const msg = qs('loginMsg'); msg.innerText = '';
+  if(!email || !pw){ msg.innerText = 'Enter email & password.'; return; }
+  const users = loadUsers();
+  const u = users[email];
+  if(!u){ msg.innerText = 'Account not found.'; return; }
+  const hash = await sha256Hex(pw);
+  if(hash !== u.hash){ msg.innerText = 'Incorrect password.'; return; }
+  // success
+  saveSession(email);
+  qs('loginEmail').value=''; qs('loginPassword').value='';
+  initAfterLogin(email);
+});
+
+/* Demo account loader */
+qs('loadDemo').addEventListener('click', async ()=>{
+  const demoEmail = 'demo@example.com';
+  const users = loadUsers();
+  if(!users[demoEmail]){
+    const demoPwHash = await sha256Hex('demo123');
+    users[demoEmail] = { hash: demoPwHash, name: 'Demo User', createdAt: nowIso() };
+    saveUsers(users);
+    // sample data
+    const sample = [];
+    const today = new Date();
+    for(let i=0;i<10;i++){
+      const d = new Date(today); d.setDate(d.getDate()-i);
+      sample.push({ id:'e_'+i, date: d.toISOString(), water: 1500 + Math.round(Math.random()*800), sleep: 6 + Math.round(Math.random()*120)/60, mood: ['Good','Okay','Excellent','Bad'][Math.floor(Math.random()*4)], exercise: Math.random()>0.6?30+Math.round(Math.random()*40):'', notes:'' });
+    }
+    saveUserData(demoEmail, sample);
+  }
+  saveSession(demoEmail);
+  initAfterLogin(demoEmail);
+});
+
+/* init if session exists */
+const sessionEmail = loadSession();
+if(sessionEmail){ initAfterLogin(sessionEmail); } else {
+  // show auth card
+  hide(appArea);
+}
+
+/* ---------- After login: show main UI ---------- */
+let CURRENT_EMAIL = null;
+let chartWater=null, chartSleep=null;
+
+function initAfterLogin(email){
+  CURRENT_EMAIL = email;
+  const users = loadUsers();
+  const user = users[email];
+  // header auth area
+  authArea.innerHTML = `<div class="text-sm">Signed in as <strong>${escapeHtml(user.name)}</strong></div>`;
+  // show app area
+  show(appArea); hide(authCard);
+  qs('welcomeUser').innerText = `Hello, ${user.name}`;
+  qs('lastSync').innerText = 'Account created: ' + formatDateDisplay(user.createdAt);
+  renderEntries();
+  renderCharts();
+}
+
+/* ---------- Journal logic ---------- */
+
+/* Entry form defaults */
+qs('entryDate').valueAsDate = new Date();
+
+qs('entryForm').addEventListener('submit', (e)=>{
+  e.preventDefault();
+  if(!CURRENT_EMAIL) return alert('Not signed in');
+  const date = qs('entryDate').value || new Date().toISOString();
+  const water = Number(qs('entryWater').value || 0);
+  const sleep = Number(qs('entrySleep').value || 0);
+  const mood = qs('entryMood').value || '';
+  const exercise = qs('entryExercise').value.trim();
+  const notes = qs('entryNotes').value.trim();
+  // save or replace same-date entry
+  const data = loadUserData(CURRENT_EMAIL);
+  const isoDay = new Date(date).toISOString().slice(0,10);
+  // if entry for same date exists, update it
+  let updated = false;
+  for(let i=0;i<data.length;i++){
+    if(data[i].date.slice(0,10) === isoDay){
+      data[i].water = water; data[i].sleep = sleep; data[i].mood = mood; data[i].exercise = exercise; data[i].notes = notes; data[i].updatedAt = nowIso();
+      updated = true; break;
+    }
+  }
+  if(!updated){
+    data.unshift({ id: 'e_' + Date.now(), date: new Date(date).toISOString(), water, sleep, mood, exercise, notes, createdAt: nowIso() });
+  }
+  saveUserData(CURRENT_EMAIL, data);
+  qs('entryWater').value=''; qs('entrySleep').value=''; qs('entryMood').value=''; qs('entryExercise').value=''; qs('entryNotes').value='';
+  qs('entryDate').valueAsDate = new Date();
+  renderEntries();
+  renderCharts();
+});
+
+/* render entries */
+function renderEntries(){
+  if(!CURRENT_EMAIL) return;
+  const data = loadUserData(CURRENT_EMAIL);
+  const list = qs('entriesList'); list.innerHTML = '';
+  const recent = data.slice(0,60);
+  if(recent.length === 0) list.innerHTML = '<div class="muted small">No entries yet. Add your first entry!</div>';
+  recent.forEach(item => {
+    const el = document.createElement('div'); el.className = 'border rounded p-2';
+    el.innerHTML = `<div class="flex justify-between items-start"><div><strong>${shortDate(item.date)}</strong><div class="muted small">${item.mood || ''} • ${item.exercise ? 'Ex: '+escapeHtml(item.exercise) : ''}</div></div>
+      <div class="text-right small muted">${item.updatedAt? 'Updated: ' + shortDate(item.updatedAt) : ''}</div></div>
+      <div class="mt-2 small">Water: ${item.water || 0} ml • Sleep: ${item.sleep || 0} hrs</div>
+      <div class="mt-2">${escapeHtml(item.notes || '')}</div>
+      <div class="mt-2 flex gap-2"><button class="editBtn px-2 py-1 border rounded small" data-id="${item.id}">Edit</button><button class="deleteBtn px-2 py-1 border rounded small text-red-600" data-id="${item.id}">Delete</button></div>`;
+    list.appendChild(el);
+  });
+  // attach actions
+  list.querySelectorAll('.editBtn').forEach(b => b.addEventListener('click', (ev)=> {
+    const id = ev.target.dataset.id;
+    editEntry(id);
+  }));
+  list.querySelectorAll('.deleteBtn').forEach(b => b.addEventListener('click', (ev)=> {
+    const id = ev.target.dataset.id;
+    deleteEntry(id);
+  }));
+}
+
+/* edit entry - populate form */
+function editEntry(id){
+  const data = loadUserData(CURRENT_EMAIL);
+  const item = data.find(x=>x.id===id);
+  if(!item) return alert('Entry not found');
+  qs('entryDate').value = item.date.slice(0,10);
+  qs('entryWater').value = item.water || '';
+  qs('entrySleep').value = item.sleep || '';
+  qs('entryMood').value = item.mood || '';
+  qs('entryExercise').value = item.exercise || '';
+  qs('entryNotes').value = item.notes || '';
+  // remove the old one when saved (we replace by date)
+  // scroll to form
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* delete entry */
+function deleteEntry(id){
+  if(!confirm('Delete this entry?')) return;
+  const data = loadUserData(CURRENT_EMAIL);
+  const n = data.filter(x=>x.id!==id);
+  saveUserData(CURRENT_EMAIL, n);
+  renderEntries(); renderCharts();
+}
+
+/* clear today's inputs */
+qs('clearToday').addEventListener('click', ()=> {
+  qs('entryWater').value=''; qs('entrySleep').value=''; qs('entryMood').value=''; qs('entryExercise').value=''; qs('entryNotes').value='';
+  qs('entryDate').valueAsDate = new Date();
+});
+
+/* logout */
+qs('btnLogout').addEventListener('click', ()=> {
+  saveSession('');
+  CURRENT_EMAIL = null;
+  // reset UI
+  authArea.innerHTML = '';
+  show(authCard); hide(appArea);
+  // show login tab
+  showLoginBtn.click();
+});
+
+/* ---------- Charts ---------- */
+function renderCharts(){
+  if(!CURRENT_EMAIL) return;
+  const data = loadUserData(CURRENT_EMAIL);
+  // take last 14 days
+  const today = new Date();
+  const days = [];
+  for(let i=13;i>=0;i--){
+    const d = new Date(today); d.setDate(d.getDate()-i);
+    days.push(d.toISOString().slice(0,10));
+  }
+  const waterSeries = days.map(day => {
+    const e = data.find(x=>x.date.slice(0,10) === day);
+    return e ? (e.water || 0) : 0;
+  });
+  const sleepSeries = days.map(day => {
+    const e = data.find(x=>x.date.slice(0,10) === day);
+    return e ? (e.sleep || 0) : 0;
+  });
+
+  // destroy if exists
+  if(chartWater) chartWater.destroy();
+  if(chartSleep) chartSleep.destroy();
+
+  chartWater = new Chart(qs('chartWater').getContext('2d'), {
+    type: 'bar',
+    data: { labels: days.map(d=> (new Date(d)).toLocaleDateString()), datasets: [{ label:'Water (ml)', data: waterSeries, backgroundColor:'#60a5fa' }] },
+    options: { plugins:{ legend:{ display:false } }, scales:{ y:{ beginAtZero:true } } }
+  });
+
+  chartSleep = new Chart(qs('chartSleep').getContext('2d'), {
+    type: 'line',
+    data: { labels: days.map(d=> (new Date(d)).toLocaleDateString()), datasets: [{ label:'Sleep (hrs)', data: sleepSeries, borderColor:'#34d399', backgroundColor:'rgba(52,211,153,0.12)', fill:true }] },
+    options: { plugins:{ legend:{ display:false } }, scales:{ y:{ beginAtZero:true } } }
+  });
+
+  // summary
+  const recent = data.slice(0,30);
+  const avgWater = recent.reduce((s,i)=>s+(i.water||0),0) / (recent.length||1);
+  const avgSleep = recent.reduce((s,i)=>s+(i.sleep||0),0) / (recent.length||1);
+  qs('summary').innerText = `Avg water (recent): ${Math.round(avgWater)} ml • Avg sleep: ${Number(avgSleep).toFixed(1)} hrs • Entries: ${data.length}`;
+}
+
+/* ---------- small helpers ---------- */
+function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g, c=> ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c])); }
+
+/* ---------- End of script ---------- */
+</script>
+</body>
+</html>
